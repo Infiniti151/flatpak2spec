@@ -1,5 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Infiniti151
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Infiniti151
 
 pub mod build;
 pub mod changelog;

@@ -1,5 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Infiniti151
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Infiniti151
 
 use crate::utils;
 use anyhow::{Context, Result, bail};
@@ -109,10 +109,21 @@ impl Source {
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum SourceDetail {
+    #[allow(dead_code)]
     #[serde(rename = "archive")]
-    Archive { url: String },
+    Archive {
+        url: Option<String>,
+        path: Option<String>,
+    },
+    #[allow(dead_code)]
     #[serde(rename = "git")]
-    Git { url: String },
+    Git {
+        url: Option<String>,
+        path: Option<String>,
+        branch: Option<String>,
+        tag: Option<String>,
+        commit: Option<String>,
+    },
     #[serde(rename = "dir")]
     Dir { path: String },
     #[default]
@@ -226,6 +237,27 @@ impl FlatpakManifest {
             "Could not find a Meson-based main application module in the Flatpak manifest. flatpak2spec currently requires a Meson build system."
         );
     }
+
+    pub fn effective_buildsystem(&self, workspace_path: &Path) -> Option<String> {
+        if let Some(ref bs) = self.buildsystem {
+            return Some(bs.clone());
+        }
+
+        let modules = self.modules.as_ref()?;
+        let total_modules = modules.len();
+        let app_id = self.resolve_app_id(workspace_path);
+
+        for module in modules {
+            let Ok(detail) = module.resolve(workspace_path) else {
+                continue;
+            };
+            if is_main_app_module(&detail, app_id.as_deref(), total_modules, workspace_path) {
+                return detail.buildsystem;
+            }
+        }
+
+        None
+    }
 }
 
 fn find_manifest_file(workspace_path: &Path) -> Result<std::path::PathBuf> {
@@ -334,12 +366,15 @@ fn is_main_app_module(
                         return true;
                     }
                 }
-                SourceDetail::Archive { url } | SourceDetail::Git { url } => {
-                    if let Some(ref id) = id_lower {
-                        let last_segment = id.split('.').next_back().unwrap_or(id).to_lowercase();
-                        let url_lower = url.to_lowercase();
-                        if url_lower.contains(id) || url_lower.contains(&last_segment) {
-                            return true;
+                SourceDetail::Archive { url, .. } | SourceDetail::Git { url, .. } => {
+                    if let Some(url_str) = url.as_deref() {
+                        let url_lower = url_str.to_lowercase();
+                        if let Some(ref id) = id_lower {
+                            let last_segment =
+                                id.split('.').next_back().unwrap_or(id).to_lowercase();
+                            if url_lower.contains(id) || url_lower.contains(&last_segment) {
+                                return true;
+                            }
                         }
                     }
                 }
@@ -348,11 +383,7 @@ fn is_main_app_module(
         }
     }
 
-    if total_modules == 1 {
-        return true;
-    }
-
-    false
+    total_modules == 1
 }
 
 fn find_app_id_from_metainfo(workspace_path: &Path) -> Option<String> {

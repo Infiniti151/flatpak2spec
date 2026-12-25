@@ -1,6 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Infiniti151
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Infiniti151
 
+use crate::repository::RepoResolver;
 use crate::utils;
 use chrono::Utc;
 use roxmltree::Document;
@@ -12,41 +13,59 @@ pub struct ChangelogContext {
     pub packager_email: String,
     pub version: String,
     pub release: String,
+    pub tag: Option<String>,
 }
 
 impl ChangelogContext {
-    pub fn new(packager_name: &str, packager_email: &str, version: &str, release: &str) -> Self {
+    pub fn new(
+        packager_name: &str,
+        packager_email: &str,
+        version: &str,
+        release: &str,
+        tag: Option<&str>,
+    ) -> Self {
         Self {
             packager_name: packager_name.to_string(),
             packager_email: packager_email.to_string(),
             version: version.to_string(),
             release: release.to_string(),
+            tag: tag
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(str::to_string),
         }
     }
 
     /// Generates a single RPM `%changelog` entry.
     ///
-    /// If `metainfo_xml_content` is provided, it parses `<release version="<target_version>">`
-    /// and formats its `<description>` list items (truncated to a max of 10 items).
-    /// If missing or not found, it falls back to: `- Update to version <version>`
-    pub fn generate(&self, metainfo_xml_content: Option<&str>) -> String {
+    /// Resolves release notes in the following order:
+    /// 1. AppStream XML (`metainfo_xml_content`, from a `.metainfo.xml` or `.appdata.xml` file)
+    ///    matching `<release version="<version>">`, truncated to a maximum of 10 lines.
+    /// 2. Upstream forge release notes fetched via `repo_url` (GitHub, GitLab, Codeberg/Forgejo/Gitea),
+    ///    also truncated to 10 lines.
+    /// 3. Fallback line: `- Update to <tag>` when a tag is set, otherwise `- Update to version <version>`.
+    pub fn generate(&self, metainfo_xml_content: Option<&str>, repo_url: &str) -> String {
         let mut output = String::from("%changelog\n");
 
-        // Format date to standard RPM header format: e.g., "Fri Jul 31 2026"
         let date_str = Utc::now().format("%a %b %d %Y").to_string();
-
-        // Standard RPM Changelog Header Line
         output.push_str(&format!(
             "* {} {} <{}> - {}-{}\n",
             date_str, self.packager_name, self.packager_email, self.version, self.release
         ));
 
-        let mut notes_found = false;
+        // 1. Try AppStream XML first, 2. Fall back to Forge API release notes
+        let notes = metainfo_xml_content
+            .and_then(|xml| extract_release_notes_from_xml(xml, &self.version))
+            .filter(|n| !n.is_empty())
+            .or_else(|| {
+                if repo_url.is_empty() {
+                    None
+                } else {
+                    RepoResolver::fetch_release_notes(repo_url, self.tag.as_deref(), &self.version)
+                }
+            });
 
-        if let Some(xml) = metainfo_xml_content
-            && let Some(notes) = extract_release_notes_from_xml(xml, &self.version)
-            && !notes.is_empty()
-        {
+        if let Some(notes) = notes {
             const MAX_LINES: usize = 10;
             let is_truncated = notes.len() > MAX_LINES;
 
@@ -57,13 +76,12 @@ impl ChangelogContext {
             if is_truncated {
                 output.push_str("- ... see upstream for full release notes\n");
             }
-
-            notes_found = true;
-        }
-
-        // Fallback if no XML was provided or matching release notes were not found
-        if !notes_found {
-            output.push_str(&format!("- Update to version {}\n", self.version));
+        } else if let Some(tag) = self.tag.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            let safe_tag = tag.replace('%', "%%");
+            output.push_str(&format!("- Update to {safe_tag}\n"));
+        } else {
+            let safe_version = self.version.replace('%', "%%");
+            output.push_str(&format!("- Update to version {safe_version}\n"));
         }
 
         output
@@ -81,26 +99,6 @@ fn extract_release_notes_from_xml(xml_content: &str, target_version: &str) -> Op
     })?;
 
     let formatted_notes = utils::format_appstream_node(release_node);
-    if formatted_notes.trim().is_empty() {
-        None
-    } else {
-        let notes: Vec<String> = formatted_notes
-            .lines()
-            .map(|l| l.trim())
-            .filter(|l| !l.is_empty())
-            .map(|l| {
-                // Strip existing bullet markers from AppStream formatting so generate() handles '- '
-                let clean_line = l
-                    .strip_prefix("- ")
-                    .or_else(|| l.strip_prefix("* "))
-                    .or_else(|| l.strip_prefix("• "))
-                    .unwrap_or(l)
-                    .trim();
-
-                clean_line.to_string()
-            })
-            .collect();
-
-        if notes.is_empty() { None } else { Some(notes) }
-    }
+    let notes = utils::normalize_changelog_lines(&formatted_notes);
+    if notes.is_empty() { None } else { Some(notes) }
 }

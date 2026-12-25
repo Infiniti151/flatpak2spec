@@ -1,5 +1,5 @@
 # flatpak2spec
-[![Build](https://img.shields.io/github/actions/workflow/status/Infiniti151/flatpak2spec/release.yml?branch=main&style=for-the-badge&logo=github-actions&logoColor=white&label=Build&color=%23007808)](https://github.com/Infiniti151/flatpak2spec/actions/workflows/release.yml) [![COPR Build Status](https://img.shields.io/badge/dynamic/json?url=https://copr.fedorainfracloud.org/api_3/build/list/%3Fownername%3Dinfiniti151%26projectname%3Dflatpak2spec%26packagename%3Dflatpak2spec%26limit%3D1&query=$.items[0].state&label=COPR&style=for-the-badge&logo=fedora&logoColor=white&color=%2351A2DA)](https://copr.fedorainfracloud.org/coprs/infiniti151/flatpak2spec/package/flatpak2spec/) [![Latest Release](https://img.shields.io/github/v/release/Infiniti151/flatpak2spec?style=for-the-badge&logo=github&color=orange)](https://github.com/Infiniti151/flatpak2spec/releases) [![License](https://img.shields.io/github/license/Infiniti151/flatpak2spec?style=for-the-badge&logo=spdx&logoColor=white&color=yellow&label=License)](https://github.com/Infiniti151/flatpak2spec/blob/main/LICENSE) [![SSH Signatures](https://img.shields.io/badge/SSH_Signatures-Verified-success?style=for-the-badge&logo=git&logoColor=white&color=purple&label=Signing)](#-pre-compiled-binaries-github-releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/Infiniti151/flatpak2spec/release.yml?branch=main&style=for-the-badge&logo=github-actions&logoColor=white&label=Build&color=%23007808)](https://github.com/Infiniti151/flatpak2spec/actions/workflows/release.yml) [![COPR Build Status](https://img.shields.io/badge/dynamic/json?url=https://copr.fedorainfracloud.org/api_3/build/list/%3Fownername%3Dinfiniti151%26projectname%3Dflatpak2spec%26packagename%3Dflatpak2spec%26limit%3D1&query=$.items[0].state&label=COPR&style=for-the-badge&logo=fedora&logoColor=white&color=%2351A2DA)](https://copr.fedorainfracloud.org/coprs/infiniti151/flatpak2spec/package/flatpak2spec/) [![Latest Release](https://img.shields.io/github/v/release/Infiniti151/flatpak2spec?style=for-the-badge&logo=github&color=orange)](https://github.com/Infiniti151/flatpak2spec/releases) [![Arch](https://img.shields.io/badge/Arch-x86__64_%7C_aarch64-teal?style=for-the-badge)](https://github.com/Infiniti151/flatpak2spec/releases) [![License](https://img.shields.io/github/license/Infiniti151/flatpak2spec?style=for-the-badge&logo=spdx&logoColor=white&color=yellow&label=License)](https://github.com/Infiniti151/flatpak2spec/blob/main/LICENSE) [![SSH Signatures](https://img.shields.io/badge/SSH_Signatures-Verified-success?style=for-the-badge&logo=git&logoColor=white&color=purple&label=Signing)](#-pre-compiled-binaries-github-releases)
 
 `flatpak2spec` is a fast, robust Rust CLI tool designed to inspect Flatpak application repositories (or remote URLs) and automatically generate idiomatic Fedora RPM `.spec` files. By parsing Flatpak manifests (`JSON`/`YAML`), AppStream metadata, and build configurations, it bridges the gap between containerized app specs and native RPM packaging—optimizing the output out-of-the-box for Fedora Copr, GitHub Actions, and online CI pipelines.
 
@@ -9,13 +9,14 @@
 ## ✨ Features
 
 - 🚀 **Remote & Local Workspace Inspection:** Supports direct workspace parsing from local filesystem directories or remote repositories on GitHub, GitLab, and Codeberg.
-- 📦 **Manifest & Metadata Parsing:** Inspects Flatpak JSON/YAML manifests, AppStream metadata (`.metainfo.xml`), and Meson project configurations (`meson.build`).
-- 📝 **Changelog & Release Notes Extraction:** Automatically parses project changelogs and release notes to populate the RPM `%changelog` section cleanly.
+- 📦 **Manifest & Metadata Parsing:** Inspects Flatpak JSON/YAML manifests, AppStream metadata (`.metainfo.xml/appdata.xml`), and Meson project configurations (`meson.build`).
 - 🏷️ **Smart Version & Forge Detection:** Queries remote forge tags to determine the latest semantic release version, handles URL prefixes (`v1.0` vs `1.0`), and formats accurate `%forgesetup` or `Source0` download links.
-- 🔄 **Automatic Submodule Handling:** Detects `.gitmodules` within target repositories and emits Git fetching logic in `%prep` to streamline online CI archive builds.
-- 🛠️ **Idiomatic Spec Output:** Leverages modern Fedora packaging macros (`%meson`, `%meson_build`, `%find_lang`) and `%check` validation steps (`desktop-file-validate`, `appstream-util`).
-- ⚡ **Copr & CI-Ready:** Built specifically for automated online build environments such as Fedora Copr (with internet enabled), GitHub Actions, and `mock` chroots.
 - 🎯 **Noarch Detection:** Automatically detects asset-only or script projects to emit `BuildArch: noarch` when appropriate.
+- ↔️ **Robust Dependency Resolution:** Correctly parses dependencies (`BuildRequires`, `Requires`) and translates all `-devel` dependencies to `pkgconfig` format.
+- 🔄 **Automatic Submodule Handling:** Detects `.gitmodules` within target repositories and emits Git fetching logic in `%prep` to streamline online CI archive builds.
+- 🛠️ **Idiomatic Spec Output:** Leverages modern Fedora packaging macros (`%meson`, `%meson_build`, `meson_install`, `%find_lang`) and `%check` validation steps (`desktop-file-validate`, `appstreamcli`).
+- 📝 **Changelog & Release Notes Extraction:** Automatically parses project changelogs and release notes to populate the RPM `%changelog` section cleanly.
+- ⚡ **Copr & CI-Ready:** Built specifically for automated online build environments such as Fedora Copr (with internet enabled), GitHub Actions, and `mock` chroots.
 
 > [!NOTE]
 > **Build Environment Compatibility:**
@@ -102,39 +103,226 @@ If you prefer not to install via package manager or are running a non-RPM Linux 
     tar -xzf flatpak2spec-*.tar.gz
     ```
 
-3. **Make executable and move to `/usr/local/bin`**
+3. **Make executable and move to `~/.local/bin`**
 
     ```bash
     chmod +x flatpak2spec
-    sudo mv flatpak2spec /usr/local/bin/
+    mv flatpak2spec ~/.local/bin/
     rm flatpak2spec*
     ```
 
-### 🛠️ Manual Build (From Source)
+### 🧰 Build from Source with Make
 
-Ensure you have Rust and Cargo installed, then build directly from source:
+Requires GNU Make, Rust, and Cargo.
+
 ```bash
 git clone https://github.com/Infiniti151/flatpak2spec.git
 cd flatpak2spec
-cargo build --release
+make install   # builds a release binary and installs it to ~/.local/bin
 ```
-The compiled binary will be available at `target/release/flatpak2spec` or `$CARGO_TARGET_DIR/release/flatpak2spec` (if you've set `$CARGO_TARGET_DIR`).
+
+**Targets**
+
+| Target | Description |
+|---|---|
+| `make build` | Builds the binary and prints its location: `<target-dir>/<triple>/<profile>/flatpak2spec`, where `<target-dir>` is `$CARGO_TARGET_DIR` or `target`. |
+| `make install` | Builds, then installs to `$(DESTDIR)$(BINDIR)`. |
+| `make uninstall` | Removes the installed binary. |
+| `make clean` | Removes flatpak2spec's build artifacts (debug and release, both architectures, including plain `cargo build` / `cargo run` output) and the cloned repositories in `$TMPDIR/flatpak2spec_workspace` (`/tmp/flatpak2spec_workspace` by default). Other projects' files in a shared `CARGO_TARGET_DIR` are kept. |
+
+**Options** (pass as `make <target> VAR=value`)
+
+| Variable | Default | Description | Example |
+|---|---|---|---|
+| `ARCH` | `$(shell uname -m)` | `x86_64`, `aarch64`, or `arm64`. Cross-compiling needs the Rust target and a cross-linker. | `make build ARCH=aarch64` |
+| `PROFILE` | `release` | `release` or `debug`. | `make build PROFILE=debug` |
+| `PREFIX` | `~/.local` | Installation prefix. | `sudo make install PREFIX=/usr/local` |
+| `BINDIR` | `$(PREFIX)/bin` | Directory for the executable. | `make install BINDIR=$HOME/bin` |
+| `DESTDIR` | *(empty)* | Staging root, useful for packaging. | `make install PREFIX=/usr DESTDIR=$PWD/stage` |
+| `CARGO` | `cargo` | Cargo executable to use. | `make build CARGO=/usr/bin/cargo` |
+| `V` | `0` | `1` shows every command that is run. | `make build V=1` |
+
+Options can be combined, for example `make install ARCH=aarch64 PROFILE=debug`. `make uninstall` needs the same `ARCH`, `PREFIX`, `BINDIR`, and `DESTDIR` as `make install`; `PROFILE` does not matter. To change where Cargo builds, set `CARGO_TARGET_DIR`:
+
+```bash
+CARGO_TARGET_DIR=/tmp/flatpak2spec-build make install
+```
+
+> [!NOTE]
+> Make sure `~/.local/bin` is in your `PATH` to run `flatpak2spec` directly.
 
 ## 💻 Usage
 
-```
-flatpak2spec [OPTIONS] --repo <PATH_OR_URL>
+```txt
+flatpak2spec -r <PATH_OR_URL> [-t <TAG>] [-r <PATH_OR_URL> [-t <TAG>]]... [OPTIONS]
+
+Required arguments:
+  -r, --repo <PATH_OR_URL>     Path or URL to a Flatpak application repository (repeatable;
+                               multiple space-separated values are also accepted)
 
 Options:
-  -r, --repo <PATH_OR_URL>   Path or URL to the Flatpak application repository
-  -b, --bug-url <URL>        Bug tracker URL for the BugURL spec field (optional)
-  -p, --packager <PACKAGER>  Packager name for the %changelog section (optional)
-  -e, --email <EMAIL>        Packager email for the %changelog section (optional)
-  -o, --output <FILE>        Optional output file path (defaults to stdout if omitted)
-  -v, --verbose...           Enable verbose logging output
-  -h, --help                 Print help
-  -V, --version              Print version
-  ```
+  -t, --tag <TAG>              Git tag to check out for the preceding -r/--repo (repeatable)
+  -B, --build-requires <DEP>   Extra BuildRequires entries (repeatable; space-separated values
+                               accepted, e.g., for Copr or private repos)
+  -R, --requires <DEP>         Extra runtime Requires entries (repeatable; space-separated values
+                               accepted, e.g., for Copr or private repos)
+  -b, --bug-url <URL>          Bug tracker URL for the BugURL spec field
+  -p, --packager <PACKAGER>    Packager name for the %changelog section
+  -e, --email <EMAIL>          Packager email for the %changelog section
+  -o, --output <FILE>          Output file path (defaults to stdout if omitted)
+  -m, --macros <PATH_OR_URL>   Path or URL to a macro definition file
+  -j, --jobs <N>               Max concurrent repos (default: CPU count, fallback 4)
+  -v, --verbose                Increase verbosity (-v, -vv, -vvv)
+  -h, --help                   Print help
+  -V, --version                Print version
+```
+> [!NOTE]
+> Multiple repositories run in parallel up to `--jobs` (defaulting to available CPU cores, fallback 4, capped at the repo count); a single repository runs inline.
+>
+> In a space-separated `-r`/`--repo` list, `-t` attaches only to the last entry. Target resolution order: explicit `--tag` → Flathub version (with a matching Git tag prefix) → latest Git tag → current revision.
+>
+> %changelog release notes resolution order: .metainfo.xml → .appdata.xml → forge release notes → - Update to version ${tag}.
+
+## 🔍 Verbosity Levels
+
+`flatpak2spec` supports three verbosity levels to help inspect the metadata extracted from the Flatpak manifest, Meson project, and Git workspace. Each level provides progressively more detailed information about the generated RPM packaging configuration.
+
+Use repeated `-v` flags to increase verbosity:
+
+| Level | Flag | Information Displayed |
+|:---:|:---:|---|
+| 1 | `-v` | Project Summary and Resolved Packaging Values |
+| 2 | `-vv` | Everything from Level 1, plus Build Details |
+| 3 | `-vvv` | Everything from Level 2, plus Meson Options |
+
+### Level 1: Essential Metadata (`-v`)
+
+Displays the essential project information and resolved packaging values used by the generated RPM spec, including the application ID, build system, runtime, binary name, desktop files, schemas, icons, licenses, and documentation.
+
+**Command:**
+
+```bash
+flatpak2spec -v -r https://github.com/ryonakano/louper
+```
+
+**Example Output:**
+
+```text
+Verbosity level: 1
+
+-------------------- Project Summary --------------------
++-------------------+----------------------------+
+| Field             | Value                      |
++-------------------+----------------------------+
+| Resolved App ID   | io.github.ryonakano.louper |
+| Command           | io.github.ryonakano.louper |
+| Buildsystem       | meson                      |
+| Runtime           | io.elementary.Platform     |
+| Runtime Version   | 9.1                        |
+| Meson Name        | louper                     |
+| Meson App Version | 3.2.0                      |
+| License           | GPL-3.0-or-later           |
+| Is Noarch         | false                      |
+| Git Submodules    | <none>                     |
++-------------------+----------------------------+
+
+-------------------- Resolved Packaging Values --------------------
++----------------+-------------------------+
+| Field          | Value                   |
++----------------+-------------------------+
+| Binary         | %{app_id}               |
+| Extra Binaries | <none>                  |
+| Data Dir       | <none>                  |
+| Gettext Domain | %{app_id}               |
+| Desktop        | %{app_id}               |
+| Metainfo       | %{app_id}               |
+| AppData        | <none>                  |
+| GSchemas       | %{app_id}               |
+| D-Bus Services | <none>                  |
+| MIME Files     | <none>                  |
+| Icons          | true                    |
+| Systemd Units  | user=false system=false |
+| Licenses       | LICENSE                 |
+| Docs           | README.md               |
++----------------+-------------------------+
+```
+
+### Level 2: Build Details (`-vv`)
+
+Includes everything from Level 1, with an additional **Build Details** table containing information extracted from the Flatpak manifest and Meson project.
+
+This includes the SDK, minimum Meson version, compiled languages, detected application types, Meson imports, project subdirectories, executables, dependencies, required build tools, post-install hooks, available tests, validators, and Flatpak modules.
+
+**Command:**
+
+```bash
+flatpak2spec -vv -r https://github.com/ryonakano/louper
+```
+
+**Additional Output:**
+
+```text
+-------------------- Build Details --------------------
++-----------------------+--------------------------------------------------------------------------+
+| Field                 | Value                                                                    |
++-----------------------+--------------------------------------------------------------------------+
+| Manifest ID           | io.github.ryonakano.louper                                               |
+| SDK                   | io.elementary.Sdk                                                        |
+| Meson Min Version     | 0.58.0                                                                   |
+| Compiled Languages    | c                                                                        |
+| Compiled Translations | true                                                                     |
+| Is Python App         | false                                                                    |
+| Is GJS App            | false                                                                    |
+| Is GNOME App          | true                                                                     |
+| Meson Imports         | i18n=true gnome=true blueprint=true                                      |
+| Subdirs               | data, po, src                                                            |
+| Executables           | <none>                                                                   |
+| pkg-config Deps       | pkgconfig(glib-2.0) >= 2.74, pkgconfig(granite-7) >= 7.2.0,              |
+|                       | pkgconfig(gtk4) >= 4.12, pkgconfig(libadwaita-1)                         |
+| Required Tools        | appstreamcli, blueprint-compiler, desktop-file-validate,                 |
+|                       | glib-compile-schemas                                                     |
+| Post-install Hooks    | schemas=true icon-cache=true desktop-db=false                            |
+| Meson Tests           | desktop=true appstream=true schema=true                                  |
+| Validators            | appstreamcli=true appstream-util=false                                   |
+| Has Cargo.toml        | false                                                                    |
+| Python Build Tool     | false                                                                    |
+| Flatpak Modules       | louper (buildsystem: meson)                                              |
++-----------------------+--------------------------------------------------------------------------+
+```
+
+*The output above is shown in addition to the two tables displayed at Level 1.*
+
+### Level 3: Meson Options (`-vvv`)
+
+Includes everything from Levels 1 and 2, with an additional **Meson Options** table listing the options declared in the project's `meson.options` or `meson_options.txt` file.
+
+For each option, the report displays its name, type, default value, and description (when available).
+
+**Command:**
+
+```bash
+flatpak2spec -vvv -r https://github.com/ryonakano/louper
+```
+
+**Additional Output:**
+
+```text
+-------------------- Meson Options --------------------
++-------------+----------------------------------------------------------------------------------+
+| Field       | Value                                                                            |
++-------------+----------------------------------------------------------------------------------+
+| granite     | feature | default: disabled | Enable elementary OS integration. Requires Granite |
+| development | boolean | default: false | If this is a development build                        |
++-------------+----------------------------------------------------------------------------------+
+```
+
+*As with Level 2, the output includes all tables from the preceding verbosity levels.*
+
+> [!TIP]
+> Start with `-v` for a quick overview of the detected metadata and resolved packaging values. Use `-vv` when investigating build configuration and dependencies, or `-vvv` when you also need to inspect the project's Meson options.
+
+> [!NOTE]
+> The verbosity report is printed to the terminal and does not alter the generated RPM spec file. Long table values are automatically wrapped to fit the available terminal width.
 
 ## 📄 Generated Spec File
 
@@ -163,29 +351,27 @@ URL:            %{forgeurl}
 Source0:        %{forgesource}
 
 BuildRequires:  meson >= 0.63.0
-BuildRequires:  ninja-build
+BuildRequires:  appstream
 BuildRequires:  blueprint-compiler
 BuildRequires:  cargo
-BuildRequires:  cargo-rpm-macros
 BuildRequires:  cmake
 BuildRequires:  desktop-file-utils
 BuildRequires:  forge-srpm-macros
 BuildRequires:  gcc
 BuildRequires:  gettext
-BuildRequires:  glib2-devel
+BuildRequires:  git-core
 BuildRequires:  glibc-langpack-en
 BuildRequires:  gtk-update-icon-cache
-BuildRequires:  libappstream-glib
 BuildRequires:  patch
+BuildRequires:  python3-devel
 BuildRequires:  pkgconfig(gbm)
+BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  pkgconfig(gtk4)
+BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(libudev)
-BuildRequires:  python3-devel
-BuildRequires:  rustc
 
-Requires:       gtk4
 Requires:       hicolor-icon-theme
-Requires:       libadwaita
 
 %description
 Monitor your CPU, Memory, Disk, Network and GPU usage, accompanied by a per app and process breakdown of these statistics
@@ -217,15 +403,19 @@ Comments, suggestions, bug reports and contributions welcome
 
 # Re-initialize git context for forge tarballs to resolve submodules
 if [ ! -d ".git" ]; then
-        git init -q
-        git remote add origin %{forgeurl}
-        git fetch -q --depth 1 origin %{tag}
-        git checkout -q -f FETCH_HEAD
+    git init -q
+    git remote add origin %{forgeurl}
+    git fetch -q --depth 1 origin %{tag}
+    git checkout -q -f FETCH_HEAD
 fi
 git submodule update --init --recursive
 
-%build
+%autopatch -p1
+
+%conf
 %meson
+
+%build
 %meson_build
 
 %install
@@ -234,9 +424,7 @@ git submodule update --init --recursive
 
 %check
 %meson_test
-desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
-appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/*.metainfo.xml
-glib-compile-schemas --dry-run --strict %{buildroot}%{_datadir}/glib-2.0/schemas/
+appstreamcli validate --no-net --explain %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xml
 
 %files -f %{name}.lang
 %license COPYING
@@ -245,12 +433,12 @@ glib-compile-schemas --dry-run --strict %{buildroot}%{_datadir}/glib-2.0/schemas
 %{_bindir}/%{name}-magpie
 %{_datadir}/%{name}
 %{_datadir}/applications/%{app_id}.desktop
-%{_datadir}/icons/hicolor/*/apps/%{app_id}*
-%{_datadir}/glib-2.0/schemas/*.gschema.xml
+%{_datadir}/icons/hicolor/*/apps/*
+%{_datadir}/glib-2.0/schemas/%{app_id}.gschema.xml
 %{_metainfodir}/%{app_id}.metainfo.xml
 
 %changelog
-* Sat Aug 01 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 1.2.0-1
+* Fri Dec 18 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 1.2.0-1
 - Noteworthy changes:
 - Add a new Battery page to the Performance tab, with charge graphs and detailed battery information (@jlo62)
 - Show per-partition usage details on the disk page, including used and free space (@jojo2357)
@@ -264,30 +452,117 @@ glib-compile-schemas --dry-run --strict %{buildroot}%{_datadir}/glib-2.0/schemas
 - ... see upstream for full release notes
 ```
 
+*Command (with custom macros and BuildRequires):*
+
+```bash
+flatpak2spec -b https://github.com/Infiniti151/flatpak-apps -p Infiniti151 -e 43163551+Infiniti151@users.noreply.github.com -r https://github.com/ryonakano/louper -B desktop-rpm-macros -m https://github.com/Infiniti151/flatpak-apps/blob/main/macros/macros.desktop
+```
+
+*Output:*
+```
+%global         app_id        io.github.ryonakano.louper
+%global         forgeurl      https://github.com/ryonakano/louper
+%global         tag           %{version}
+
+Name:           louper
+Version:        3.2.0
+Release:        1%{?dist}
+Summary:        Magnify the selected text
+License:        GPL-3.0-or-later
+BugURL:         https://github.com/Infiniti151/flatpak-apps
+
+%forgemeta
+
+URL:            %{forgeurl}
+Source0:        %{forgesource}
+
+BuildRequires:  meson >= 0.58.0
+BuildRequires:  appstream
+BuildRequires:  blueprint-compiler
+BuildRequires:  desktop-file-utils
+BuildRequires:  desktop-rpm-macros
+BuildRequires:  forge-srpm-macros
+BuildRequires:  gcc
+BuildRequires:  gettext
+BuildRequires:  glibc-langpack-en
+BuildRequires:  gtk-update-icon-cache
+BuildRequires:  pkgconfig(glib-2.0) >= 2.74
+BuildRequires:  pkgconfig(granite-7) >= 7.2.0
+BuildRequires:  pkgconfig(gtk4) >= 4.12
+BuildRequires:  pkgconfig(libadwaita-1)
+
+Requires:       hicolor-icon-theme
+
+%description
+A text magnification app that helps you zoom the selected text.
+
+Select the text you want to magnify and just launch the app! The app shows the selected text in huge size.
+
+Other features include:
+- Select some part of the magnified text and press Ctrl+C or perform secondary click to copy it
+- Press Esc or Ctrl+Q to close the app
+
+%prep
+%forgeautosetup -p1
+
+%conf
+%meson
+
+%build
+%meson_build
+
+%install
+%meson_install
+%find_lang %{app_id}
+
+%check
+%meson_test
+
+%files -f %{app_id}.lang
+%license LICENSE
+%doc README.md
+%{_bindir}/%{app_id}
+%{_appsdir}/%{app_id}.desktop
+%{_hicolordir}/*/apps/*
+%{_gschemasdir}/%{app_id}.gschema.xml
+%{_metainfodir}/%{app_id}.metainfo.xml
+
+%changelog
+* Fri Dec 18 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 3.2.0-1
+- Drop unfocus-to-close feature, update the label text every time when the window gets focused instead to avoid the feature triggered unexpectedly when opening the about dialog.
+```
+
 ## 📂 Project Structure
 
 ```
 flatpak2spec/
 ├── Cargo.toml                      # Project metadata, binary definition, and crate dependencies
 ├── cliff.toml                      # git-cliff changelog generator config
+├── REUSE.toml                      # REUSE licensing metadata config
+├── Makefile                        # Build, clean, install, and uninstall targets
 ├── .github/
+│   ├── dependabot.yml              # Dependabot configuration for automated dependency updates
 │   └── workflows/
+        ├── reuse.yml               # CI/CD workflow for REUSE linting
 │       └── release.yml             # CI/CD workflow for automated building, attestation, and releases
 └── src/
-    ├── main.rs                     # Entry point: orchestrates CLI args, workspace cloning, and pipeline execution
+    ├── main.rs                     # Entry point: runs the pipeline (workspace, metadata, spec generation, output)
+    ├── cli.rs                      # Command-line arguments (clap), packager defaults, and -o output path resolution
+    ├── report.rs                   # Verbose (-v) metadata tables: extracted, resolved packaging values, Meson options
     ├── spec.rs                     # Assembles all generated section strings into a final RPM .spec file
-    ├── repository.rs               # Workspace preparation and remote Git repository cloning logic
+    ├── repository.rs               # Workspace preparation, Git clone/fetch/checkout, tags, and submodule detection
     ├── manifest.rs                 # Flatpak manifest parser and validation engine
-    ├── meson.rs                    # Meson build file inspection and metadata extraction
-    ├── utils.rs                    # Common filesystem, regex search, and string helper utilities
+    ├── meson.rs                    # Meson build file inspection and metadata extraction (version, options, gettext, data dir)
+    ├── macros.rs                   # Custom macros processing
+    ├── utils.rs                    # Common filesystem, regex search, string helpers, and colored print helpers
     └── sections/                   # Spec file section generators
         ├── mod.rs                  # Module aggregator exporting all spec section submodules
         ├── header.rs               # Generates RPM spec preamble metadata (Name, Version, License, URL, Source0)
         ├── deps.rs                 # Translates Flatpak modules/dependencies into BuildRequires and Requires directives
         ├── description.rs          # Generates the %description section
-        ├── build.rs                # Generates %prep, %build, %install, and %check sections
+        ├── build.rs                # Generates %prep, %conf, %build, %install, and %check sections
         ├── scriptlets.rs           # Generates post/un scriptlets (icon cache updates, glib schemas)
-        ├── files.rs                # Scans project artifacts to generate %files listings and %find_lang macros
+        ├── files.rs                # Resolves installed files for %files and the %find_lang domain
         └── changelog.rs            # Generates the %changelog section
 ```
 

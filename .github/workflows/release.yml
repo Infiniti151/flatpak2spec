@@ -12,17 +12,19 @@ env:
 
 jobs:
   verify-and-build:
-    name: Build (${{ matrix.target }})
+    name: Build (${{ matrix.arch }})
     runs-on: ubuntu-latest
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.arch }}-unknown-linux-gnu
+      CARGO: ${{ matrix.use_cross && 'cross' || 'cargo' }}
     strategy:
       fail-fast: true
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
-            arch: x86_64
+          - arch: x86_64
             use_cross: false
-          - target: aarch64-unknown-linux-gnu
-            arch: aarch64
+          - arch: aarch64
             use_cross: true
     permissions:
       contents: read
@@ -35,6 +37,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Check REUSE compliance
+        uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
 
       - name: Determine Target Version and Tag
         id: set_version
@@ -50,12 +55,15 @@ jobs:
 
           echo "Detected Git Tag Version: $VERSION"
 
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "release_number=$VERSION" >> $GITHUB_OUTPUT
+          {
+            echo "tag=$TAG"
+            echo "release_number=$VERSION"
+          } >> "$GITHUB_OUTPUT"
 
-          echo "TAG=$TAG" >> $GITHUB_ENV
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-          echo "ARCH=${{ matrix.arch }}" >> $GITHUB_ENV
+          {
+            echo "TAG=$TAG"
+            echo "VERSION=$VERSION"
+          } >> "$GITHUB_ENV"
 
       - name: Verify SSH-Signed Tag
         env:
@@ -81,10 +89,10 @@ jobs:
 
       - name: Check Artifact Cache
         id: cache_binary
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: "${{ env.BIN_NAME }}-${{ steps.set_version.outputs.release_number }}-${{ matrix.arch }}.tar.gz"
-          key: binary-cache-${{ steps.set_version.outputs.tag }}-${{ matrix.arch }}
+          path: "${{ env.BIN_NAME }}-${{ env.VERSION }}-${{ env.ARCH }}.tar.gz"
+          key: binary-cache-${{ env.TAG }}-${{ env.ARCH }}
 
       - name: Sync Cargo.toml Version
         if: steps.cache_binary.outputs.cache-hit != 'true'
@@ -93,37 +101,69 @@ jobs:
 
       - name: Install Rust stable
         if: steps.cache_binary.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
-          targets: ${{ matrix.target }}
+          targets: ${{ env.TARGET }}
 
       - name: Install Cross-compilation Tools
         if: matrix.use_cross && steps.cache_binary.outputs.cache-hit != 'true'
         run: |
           cargo install cross --git https://github.com/cross-rs/cross
 
+      - name: Run lint
+        run: make lint
+
       - name: Build binary
         if: steps.cache_binary.outputs.cache-hit != 'true'
+        run: make build
+
+      - name: Generate dependency licenses
+        if: steps.cache_binary.outputs.cache-hit != 'true'
         run: |
-          if [ "${{ matrix.use_cross }}" = "true" ]; then
-            cross build --release --target ${{ matrix.target }}
-          else
-            cargo build --release --target ${{ matrix.target }}
-          fi
+          $CARGO tree --locked -e normal --target "$TARGET" \
+            --prefix none --format '{p}: {l}' \
+            | sed -E 's/ \(\*\)$//; s/ \(\/[^)]*\)//' \
+            | sort -u > LICENSE.dependencies
 
       - name: Package Tarball
         if: steps.cache_binary.outputs.cache-hit != 'true'
         run: |
           TAR_NAME="${BIN_NAME}-${VERSION}-${ARCH}.tar.gz"
-          cp "target/${{ matrix.target }}/release/${BIN_NAME}" "./${BIN_NAME}"
-          tar -czvf "$GITHUB_WORKSPACE/$TAR_NAME" "$BIN_NAME" LICENSE README.md
+          TARGET_ROOT="${CARGO_TARGET_DIR:-$GITHUB_WORKSPACE/target}"
+          BUILD_ROOT="$TARGET_ROOT/$TARGET/release/build"
+
+          OUT_DIR=""
+          for candidate in $(
+            find "$BUILD_ROOT" \
+              \( -path "*/${BIN_NAME}-*/out/${BIN_NAME}.bash" -o -path "*/${BIN_NAME}/*/out/${BIN_NAME}.bash" \) \
+              -printf '%T@ %h\n' 2>/dev/null \
+              | sort -nr \
+              | cut -d' ' -f2-
+          ); do
+            if [ -f "$candidate/${BIN_NAME}.bash" ] && \
+               [ -f "$candidate/${BIN_NAME}.fish" ] && \
+               [ -f "$candidate/_${BIN_NAME}" ]; then
+              OUT_DIR="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$OUT_DIR" ]; then
+            echo "::error::Could not locate complete generated completions in $BUILD_ROOT"
+            exit 1
+          fi
+
+          tar -czvf "$GITHUB_WORKSPACE/$TAR_NAME" \
+            -C "$TARGET_ROOT/$TARGET/release" "$BIN_NAME" \
+            -C "$OUT_DIR" "${BIN_NAME}.bash" "${BIN_NAME}.fish" "_${BIN_NAME}" \
+            -C "$GITHUB_WORKSPACE" LICENSE LICENSE.dependencies README.md
 
       - name: Upload Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: archive-${{ matrix.arch }}
-          path: "${{ env.BIN_NAME }}-${{ steps.set_version.outputs.release_number }}-${{ matrix.arch }}.tar.gz"
+          name: archive-${{ env.ARCH }}
+          path: "${{ env.BIN_NAME }}-${{ env.VERSION }}-${{ env.ARCH }}.tar.gz"
 
   publish-release:
     name: Create Release & Sync Spec
@@ -152,7 +192,7 @@ jobs:
           sed -i -E "/name = \"${BIN_NAME}\"/,/version =/ s/(version = \")[^\"]*(\")/\1${VERSION}\2/" Cargo.lock
 
       - name: Generate Latest Release Notes with git-cliff
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
           config: cliff.toml
           args: --latest --strip header
@@ -160,7 +200,7 @@ jobs:
           OUTPUT: release_notes.md
 
       - name: Prepend Latest Release to CHANGELOG.md
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
           config: cliff.toml
           args: --latest --prepend CHANGELOG.md
@@ -175,15 +215,19 @@ jobs:
           # 1. Extract bullet points
           # 2. Strip standard bullet markers (- or *)
           # 3. Strip bold markdown formatting (**)
-          # 4. Strip scope prefixes like (manifest) or (ci)
-          # 5. Strip git commit hashes (7 to 40 hex chars)
-          # 6. Normalize to standard RPM bullet format (- Entry)
-          # 7. Deduplicate identical back-to-back lines
+          # 4. Strip inline code backticks (`)
+          # 5. Strip scope prefixes like (manifest) or (ci)
+          # 6. Strip git commit hashes (7 to 40 hex chars)
+          # 7. Escape literal % as %% for RPM %changelog compatibility
+          # 8. Normalize to standard RPM bullet format (- Entry)
+          # 9. Deduplicate identical back-to-back lines
           RAW_ENTRIES=$(grep -E '^[[:space:]]*[-*]' release_notes.md \
             | sed -E 's/^[[:space:]]*[-*][[:space:]]*//' \
             | sed -E 's/\*\*//g' \
+            | sed -E 's/`//g' \
             | sed -E 's/^\([^)]+\)[[:space:]]*//' \
             | sed -E 's/\([a-f0-9]{7,40}\)//g' \
+            | sed -E 's/%/%%/g' \
             | sed -E 's/^[[:space:]]*/- /' \
             | uniq)
 
@@ -219,26 +263,45 @@ jobs:
           files: release-assets/*.tar.gz
 
       - name: Attest tarball archives
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: release-assets/*.tar.gz
 
       - name: Commit Updates
+        id: create_commit
         uses: suzuki-shunsuke/commit-action@5eaa5ecce3ffe93d09a85b946dc5136e3713b1b7 # v1.1.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           branch: main
-          commit_message: "🤖 chore(release): update release metadata for ${{ env.TAG }}"
+          commit_message: "🤖 chore(release): update metadata for ${{ env.TAG }}"
           files: |
             ${{ env.SPEC_FILE }}
             Cargo.toml
             Cargo.lock
             CHANGELOG.md
           fail_on_self_push: false
+          empty_commit: false
+
+      - name: Fail if no changes were committed
+        if: steps.create_commit.outputs.pushed == 'false'
+        run: |
+          echo "::error title=No changes committed::Working directory is clean. No changes found to commit."
+          exit 1
+
+      - name: Point release tag at the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.create_commit.outputs.sha }}
+        run: |
+          gh api \
+            -X PATCH \
+            "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
+            -f sha="$RELEASE_SHA" \
+            -F force=true
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ env.TAG }}
           name: ${{ env.TAG }}

@@ -1,5 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Infiniti151
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Infiniti151
 
 use crate::utils;
 use regex::Regex;
@@ -18,9 +18,9 @@ impl DescriptionSection {
     }
 
     fn detect_description(workspace_path: &Path) -> Option<String> {
-        // 1. AppStream MetaInfo XML primary <description>
-        if utils::has_metainfo_file(workspace_path)
-            && let Some(desc) = Self::extract_from_metainfo(workspace_path)
+        // 1. AppStream MetaInfo / AppData XML primary <description>
+        if (utils::has_metainfo_file(workspace_path) || utils::has_appdata_file(workspace_path))
+            && let Some(desc) = Self::extract_from_appstream(workspace_path)
         {
             return Some(desc);
         }
@@ -40,9 +40,12 @@ impl DescriptionSection {
         None
     }
 
-    fn extract_from_metainfo(workspace_path: &Path) -> Option<String> {
-        let metainfo_path = utils::find_metainfo_file(workspace_path)?;
-        let content = fs::read_to_string(metainfo_path).ok()?;
+    fn extract_from_appstream(workspace_path: &Path) -> Option<String> {
+        // Fallback to appdata.xml if metainfo.xml is not found
+        let appstream_path = utils::find_metainfo_file(workspace_path)
+            .or_else(|| utils::find_appdata_file(workspace_path))?;
+
+        let content = fs::read_to_string(appstream_path).ok()?;
         let doc = Document::parse(&content).ok()?;
 
         // Locate <description>

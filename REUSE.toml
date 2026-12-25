@@ -1,0 +1,25 @@
+version = 1
+
+# Documentation and project configuration.
+[[annotations]]
+path = [
+    ".gitignore",
+    "README.md",
+    "CHANGELOG.md",
+    "Cargo.toml",
+    "cliff.toml",
+    "flatpak2spec.spec",
+    ".github/workflows/**",
+    ".github/dependabot.yml",
+    "data/pkgconfig_to_devel.tsv",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Infiniti151"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Cargo.lock is generated and contains dependency-resolution metadata.
+[[annotations]]
+path = "Cargo.lock"
+precedence = "closest"
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "CC0-1.0"

@@ -1,10 +1,8 @@
-%global         debug_package %{nil}
-
 Name:           flatpak2spec
 Version:        0.4.0
 Release:        1%{?dist}
 Summary:        CLI tool to generate Fedora-compliant RPM spec files from Flatpak repositories
-License:        GPL-3.0-or-later
+License:        GPL-3.0-or-later AND MIT AND Apache-2.0 AND ISC AND BSD-3-Clause AND MPL-2.0 AND Unicode-3.0 AND CDLA-Permissive-2.0
 URL:            https://github.com/Infiniti151/%{name}
 BugURL:         https://github.com/Infiniti151/%{name}/issues
 
@@ -29,6 +27,8 @@ Features:
 - Smart Version & Forge Detection: Queries remote forge tags to determine the
   latest semantic release version, handles URL prefixes (v1.0 vs 1.0), and
   formats accurate %%forgesetup or Source0 download links.
+- Robust Dependency Resolution: Correctly parses dependencies (BuildRequires,
+  Requires) and translates -devel dependencies to pkgconfig format.
 - Automatic Submodule Handling: Detects .gitmodules within target repositories
   and emits Git fetching logic in %%prep to streamline online CI archive builds.
 - Idiomatic Spec Output: Leverages modern Fedora packaging macros (%%meson,
@@ -52,14 +52,23 @@ Features:
 
 %install
 install -D -m 0755 %{name} %{buildroot}%{_bindir}/%{name}
+install -Dpm0644 %{name}.bash \
+    %{buildroot}%{_datadir}/bash-completion/completions/%{name}
+install -Dpm0644 _%{name} \
+    %{buildroot}%{_datadir}/zsh/site-functions/_%{name}
+install -Dpm0644 %{name}.fish \
+    %{buildroot}%{_datadir}/fish/vendor_completions.d/%{name}.fish
 
 %check
 %{buildroot}%{_bindir}/%{name} --help > /dev/null 2>&1
 
 %files
-%license LICENSE
+%license LICENSE LICENSE.dependencies
 %doc README.md
 %{_bindir}/%{name}
+%{_datadir}/bash-completion/completions/%{name}
+%{_datadir}/zsh/site-functions/_%{name}
+%{_datadir}/fish/vendor_completions.d/%{name}.fish
 
 %changelog
 * Fri Sep 04 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 0.4.0-1
@@ -96,7 +105,7 @@ install -D -m 0755 %{name} %{buildroot}%{_bindir}/%{name}
 * Fri Jul 31 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 0.1.0-1
 - Support remote and local repository parsing
 - Parse Flatpak manifests, AppStream metadata, and Meson configurations
-- Extract project changelogs to generate RPM %changelog entries
+- Extract project changelogs to generate RPM %%changelog entries
 - Detect release versions and format forge download URLs dynamically
 - Detect asset-only projects to assign BuildArch: noarch
 - Generate idiomatic Fedora RPM spec files with standard macros
