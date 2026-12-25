@@ -1,7 +1,7 @@
 %global         debug_package   %{nil}
 
 Name:           flatpak2spec
-Version:        0.4.0
+Version:        0.5.1
 Release:        1%{?dist}
 Summary:        CLI tool to generate Fedora-compliant RPM spec files from Flatpak repositories
 License:        GPL-3.0-or-later AND MIT AND Apache-2.0 AND ISC AND BSD-3-Clause AND MPL-2.0 AND Unicode-3.0 AND CDLA-Permissive-2.0
@@ -73,6 +73,19 @@ install -Dpm0644 %{name}.fish \
 %{_datadir}/fish/vendor_completions.d/%{name}.fish
 
 %changelog
+* Fri Dec 25 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 0.5.1-1
+- Add detection for AppStream validation tool (appstreamcli/appstream-util) to add the correct BuildRequires dependency (appstream/libappstream-glib)- (changelog) Improve changelog extraction by adding appdata.xml and forge release notes as secondary sources in addition to metainfo.xml- (cli) Make -r/--repo CLI flag multi-arg to enable processing of multiple repos in parallel- (cli) Add -B/--build-requires CLI flag to add external BuildRequires- (cli) Add -R/--requires CLI flag to add external Requires- (cli) Add -t/--tag CLI flag to enable checking out a particular tag for local/remote repo- (cli) Add -j/--job CLI flag to control the number of parallel jobs for multiple repos- (cli) Add -m/--macros CLI flag to use custom macros from a local/remote macros file- (completions) Add completions for bash, fish, and zsh- (deps) Add devel to pkgconfig dependency translation with exceptions for python3-devel and ruby-devel- (gjs) Add GJS project detection- (gnome) Add detection for GNOME help pages (--with-gnome)- (meson) Add cargo.toml (if present) as a secondary source for Name, Version, and License in case meson uses dynamic project() arguments- (meson) Add detection for non-executable binary in meson and automatic sed fix in %%install- (meson) Add automatic compiler injection in BuildRequires for remaining meson langs (objc, objcpp, fortran, d, cython, swift, cs, and nasm)- (meson) Add automatic notes generation for meson cuda and masm langs as Fedora doesn't provide a compiler for those in the standard repos- (mime) Add detection for MIME files- (output) Add timed output to get the workspace and spec processing time- (python) Improve Python project detection- (ruby) Add detection for Ruby and RubyGems projects- (ruby) Add detection for Ruby extensions made with GCC, G++, or Cargo/rustc- (spec) Add GJS and Ruby to noarch detection- (spec) Add %%conf section directive to handle build configurations- (verbose) Add three levels of verbose output (-v: Project Summary and Resolved Packaging Values, -vv: Build Details, -vvv: Meson Options)- (warnings) Add warning messages
+- Improve check for gschema.xml in %%check- (check) Only add tests for desktop, gschema, and appstream files if they don't exist in meson- (codeberg) Improve URL handling for Codeberg to prevent %%forgesetup errors caused by title case repo names- (detect) Improve check for datadir- (detect) Add check for appdata.xml- (errors) Improve error handling- (gettext) Improve %%find_lang gettext domain detection (either name or app_id)- (git) Avoid false positive git submodule detection in projects which use it only for blueprint-compiler which is already available in BuildRequires- (git) Improve git configuration which now avoids interactive credential prompts, uses configured credential helpers, and always prints in English which enables spec generation for private repos- (meson) Prevent Name from not being lowercase when meson uses dynamic project() arguments- (python) Avoid Python project false positives caused by Python scripts in non-src folders like build-aux- (rpm) Replace %%forgesetup with %%forgeautosetup -p1 as it handles automatic patching- (rust) Remove automatic dependency injection (gtk4-devel, pango-devel, etc.) for Rust projects as RPM automatic dependency generator already detects those
+- Replace curl with ureq for HTTP requests
+- Add emojis to terminal output to distinguish each step clearly
+- Update usage block and add examples for verbose output and custom macros
+- Bump the github-actions-dependencies group with 2 updates- (deps) Bump the github-actions-dependencies group across 1 directory with 4 updates- (deps) Bump dtolnay/rust-toolchain- (deps) Bump softprops/action-gh-release- (pr-checks) Add workflow to run REUSE and Clippy lint for PRs- (release) Move env vars to job level and shift release tag to autocommit
+- Bump clap from 4.6.6 to 4.6.7 in the app-dependencies group
+- Bump serde_json
+- Bump roxmltree
+- Bump the app-dependencies group with 2 updates
+- ... see upstream for full release notes
+
 * Fri Sep 04 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 0.4.0-1
 - Update git-cliff configuration for scope grouping
 - Add dependabot for cargo
