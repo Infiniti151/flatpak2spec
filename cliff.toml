@@ -15,11 +15,16 @@ body = """
     {%- if entry.group == "🛠️ Dependencies" %}
         {%- for scope, scope_commits in entry.commits | group_by(attribute="scope") %}
             {%- if scope != "deps" and scope != "" %}
-                {# Specific package bumps (e.g. clap) -> Only output the newest one, hardcode (deps) #}
-                {%- set commit = scope_commits | last %}
-                - (**deps**) {{ commit.message | upper_first | trim }}
+                {#- Specific package bumps (e.g. clap) -> Only output the newest one, hardcode (deps) #}
+                {%- set oldest = scope_commits | first %}
+                {%- set newest = scope_commits | last %}
+                {%- set first_from = oldest.message | split(pat=" from ") | last | split(pat=" ") | first %}
+                {%- set last_from = newest.message | split(pat=" from ") | last | split(pat=" ") | first %}
+                {%- set old_text = "from " ~ last_from ~ " to " %}
+                {%- set new_text = "from " ~ first_from ~ " to " %}
+                - (**deps**) {{ newest.message | replace(from=old_text, to=new_text) | upper_first | trim }}
             {%- else %}
-                {# Generic deps updates -> Loop through all normally, hardcode (deps) #}
+                {#- Generic deps updates -> Loop through all normally, hardcode (deps) #}
                 {%- for commit in scope_commits | unique(attribute="message") %}
                     - (**deps**) {{ commit.message | upper_first | trim }}
                 {%- endfor %}
@@ -30,9 +35,6 @@ body = """
         {# Standard rendering for all other sections #}
         {%- for scope, scope_commits in entry.commits | group_by(attribute="scope") %}
             {%- for commit in scope_commits | unique(attribute="message") %}
-                {%- if commit.message is starting_with("chore(release)") or commit.message is starting_with("prepare v") -%}
-                    {%- continue -%}
-                {%- endif -%}
                 - {% if commit.scope %}(**{{ commit.scope }}**) {% endif -%}
                 {%- if commit.message is starting_with("ci(deps)") -%}
                     {{ commit.message | split(pat="\n") | nth(n=1) | upper_first | trim }}
@@ -41,9 +43,16 @@ body = """
                 {%- endif -%}
             {%- endfor %}
         {%- endfor %}
+        {#- group_by drops commits without a scope, so list those separately #}
+        {%- for commit in entry.commits | unique(attribute="message") %}
+            {%- if not commit.scope %}
+                - {{ commit.message | upper_first | trim }}
+            {%- endif %}
+        {%- endfor %}
     {%- endif %}
     {%- endif %}
 {% endfor %}
+{{ "\n" }}
 """
 trim = true
 
@@ -51,6 +60,11 @@ trim = true
 conventional_commits = true
 filter_unconventional = false
 split_commits = true
+commit_preprocessors = [
+    { pattern = '(?m)^chore\(release\).*$', replace = "" },
+    { pattern = '( across \d+ director(y|ies))? with \d+ updates?', replace = "" },
+    { pattern = '(?m)^chore\(deps\): ([Bb]ump) (\S+) from', replace = "chore(${2}): ${1} ${2} from" },
+]
 protect_breaking_commits = true
 filter_commits = false
 
@@ -64,7 +78,7 @@ commit_parsers = [
     { message = "^doc", group = "📚 Documentation" },
     { message = "^build", group = "📦 Build System" },
     { message = "^ci", group = "⚙️ Continuous Integration" },
-    { message = "^chore\\(deps\\): [Bb]ump (?P<scope>\\S+)", group = "🛠️ Dependencies" },
+    { message = '^chore\([^)]*\): [Bb]ump \S+ from', group = "🛠️ Dependencies" },
     { message = "^chore\\(deps\\)", group = "🛠️ Dependencies" },
     { message = "^chore", group = "🧹 Chores" },
     { message = "^revert", group = "◀️ Reverts" },
