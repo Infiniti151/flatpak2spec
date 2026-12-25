@@ -11,7 +11,7 @@ body = """
 {% for entry in commits | commit_groups(groups=commit_parsers_groups) %}
     {%- if entry.commits %}
     ### {{ entry.group | upper_first }}
-    
+
     {%- if entry.group == "🛠️ Dependencies" %}
         {%- for scope, scope_commits in entry.commits | group_by(attribute="scope") %}
             {%- if scope != "deps" and scope != "" %}
@@ -25,11 +25,14 @@ body = """
                 {%- endfor %}
             {%- endif %}
         {%- endfor %}
-        
+
     {%- else %}
         {# Standard rendering for all other sections #}
         {%- for scope, scope_commits in entry.commits | group_by(attribute="scope") %}
             {%- for commit in scope_commits | unique(attribute="message") %}
+                {%- if commit.message is starting_with("chore(release)") or commit.message is starting_with("prepare v") -%}
+                    {%- continue -%}
+                {%- endif -%}
                 - {% if commit.scope %}(**{{ commit.scope }}**) {% endif -%}
                 {%- if commit.message is starting_with("ci(deps)") -%}
                     {{ commit.message | split(pat="\n") | nth(n=1) | upper_first | trim }}
@@ -61,7 +64,6 @@ commit_parsers = [
     { message = "^doc", group = "📚 Documentation" },
     { message = "^build", group = "📦 Build System" },
     { message = "^ci", group = "⚙️ Continuous Integration" },
-    { message = ".*chore\\(release\\)", skip = true },
     { message = "^chore\\(deps\\): [Bb]ump (?P<scope>\\S+)", group = "🛠️ Dependencies" },
     { message = "^chore\\(deps\\)", group = "🛠️ Dependencies" },
     { message = "^chore", group = "🧹 Chores" },

@@ -121,7 +121,7 @@ jobs:
       - name: Generate dependency licenses
         if: steps.cache_binary.outputs.cache-hit != 'true'
         run: |
-          $CARGO tree --locked -e normal --target "$TARGET" \
+          cargo tree --locked -e normal --target "$TARGET" \
             --prefix none --format '{p}: {l}' \
             | sed -E 's/ \(\*\)$//; s/ \(\/[^)]*\)//' \
             | sort -u > LICENSE.dependencies

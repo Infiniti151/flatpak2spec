@@ -1,3 +1,5 @@
+%global         debug_package   %{nil}
+
 Name:           flatpak2spec
 Version:        0.4.0
 Release:        1%{?dist}
