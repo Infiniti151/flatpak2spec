@@ -346,12 +346,22 @@ fn is_main_app_module(
 ) -> bool {
     let id_lower = app_id.map(|s| s.to_lowercase());
     let name_lower = module.name.to_lowercase();
+    let workspace_name = workspace_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_lowercase());
 
     if let Some(ref id) = id_lower {
         let last_segment = id.split('.').next_back().unwrap_or(id).to_lowercase();
         if name_lower == *id || name_lower == last_segment {
             return true;
         }
+    }
+
+    if let Some(ref ws_name) = workspace_name
+        && name_lower == *ws_name
+    {
+        return true;
     }
 
     if let Some(ref sources) = module.sources {
@@ -375,6 +385,11 @@ fn is_main_app_module(
                             if url_lower.contains(id) || url_lower.contains(&last_segment) {
                                 return true;
                             }
+                        }
+                        if let Some(ref ws_name) = workspace_name
+                            && url_lower.contains(ws_name)
+                        {
+                            return true;
                         }
                     }
                 }
