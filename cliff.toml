@@ -35,7 +35,7 @@ body = """
         {# Standard rendering for all other sections #}
         {%- for scope, scope_commits in entry.commits | group_by(attribute="scope") %}
             {%- for commit in scope_commits | unique(attribute="message") %}
-                - {% if commit.scope %}(**{{ commit.scope }}**) {% endif -%}
+                - {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}⚠️ BREAKING: {% endif -%}
                 {%- if commit.message is starting_with("ci(deps)") -%}
                     {{ commit.message | split(pat="\n") | nth(n=1) | upper_first | trim }}
                 {%- else -%}
@@ -46,7 +46,7 @@ body = """
         {#- group_by drops commits without a scope, so list those separately #}
         {%- for commit in entry.commits | unique(attribute="message") %}
             {%- if not commit.scope %}
-                - {{ commit.message | upper_first | trim }}
+                - {% if commit.breaking %}⚠️ BREAKING: {% endif %}{{ commit.message | upper_first | trim }}
             {%- endif %}
         {%- endfor %}
     {%- endif %}
@@ -69,19 +69,19 @@ protect_breaking_commits = true
 filter_commits = false
 
 commit_parsers = [
-    { message = "^feat", group = "🚀 Features" },
-    { message = "^fix", group = "🐛 Bug Fixes" },
-    { message = "^perf", group = "⚡ Performance" },
-    { message = "^refactor", group = "🚜 Refactoring" },
-    { message = "^style", group = "🎨 Styling & Formatting" },
-    { message = "^test", group = "🧪 Testing" },
-    { message = "^doc", group = "📚 Documentation" },
-    { message = "^build", group = "📦 Build System" },
-    { message = "^ci", group = "⚙️ Continuous Integration" },
+    { message = "^feat(\\([^)]*\\))?!?:", group = "🚀 Features" },
+    { message = "^fix(\\([^)]*\\))?!?:", group = "🐛 Bug Fixes" },
+    { message = "^perf(\\([^)]*\\))?!?:", group = "⚡ Performance" },
+    { message = "^refactor(\\([^)]*\\))?!?:", group = "🚜 Refactoring" },
+    { message = "^style(\\([^)]*\\))?!?:", group = "🎨 Styling & Formatting" },
+    { message = "^test(\\([^)]*\\))?!?:", group = "🧪 Testing" },
+    { message = "^docs?(\\([^)]*\\))?!?:", group = "📚 Documentation" },
+    { message = "^build(\\([^)]*\\))?!?:", group = "📦 Build System" },
+    { message = "^ci(\\([^)]*\\))?!?:", group = "⚙️ Continuous Integration" },
     { message = '^chore\([^)]*\): [Bb]ump \S+ from', group = "🛠️ Dependencies" },
     { message = "^chore\\(deps\\)", group = "🛠️ Dependencies" },
-    { message = "^chore", group = "🧹 Chores" },
-    { message = "^revert", group = "◀️ Reverts" },
+    { message = "^chore(\\([^)]*\\))?!?:", group = "🧹 Chores" },
+    { message = "^revert(\\([^)]*\\))?!?:", group = "◀️ Reverts" },
     { message = "^Merge", skip = true },
     { message = ".*", skip = true },
 ]
